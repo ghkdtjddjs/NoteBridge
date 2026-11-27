@@ -28,6 +28,7 @@ static void numbers(FILE *f, const int *v, int n)
 static void encode(FILE *f, const Document *doc)
 {
     long offsets[4 + MAX_PAGES * PER_PAGE] = {0};
+    /* Legacy wire signature: preserve canonical bytes of existing P1 fixtures. */
     fputs("%PDF-1.4\n%NoteCarry P1 fixture v1\n", f);
     object(f, offsets, 1);
     fputs("<< /Type /Catalog /Pages 2 0 R >>\nendobj\n", f);

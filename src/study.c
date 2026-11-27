@@ -56,7 +56,16 @@ static gboolean load_label(Study *s,StudyNote *n,GError **error)
     char *path=label_path(s,n);
     GKeyFile *k=g_key_file_new();
     GError *err=NULL;
-    if(g_key_file_load_from_file(k,path,G_KEY_FILE_NONE,&err)) {
+    gboolean loaded=g_key_file_load_from_file(k,path,G_KEY_FILE_NONE,&err);
+    if(!loaded && g_error_matches(err,G_FILE_ERROR,G_FILE_ERROR_NOENT)) {
+        /* Read existing labels from the previous application's data directory. */
+        char *name=g_strdup_printf("%d-%d.ini",n->page,n->object);
+        char *legacy=g_build_filename(g_get_user_data_dir(),"notecarry","notes",s->hash,name,NULL);
+        g_clear_error(&err);
+        loaded=g_key_file_load_from_file(k,legacy,G_KEY_FILE_NONE,&err);
+        g_free(legacy);g_free(name);
+    }
+    if(loaded) {
         n->title=g_key_file_get_string(k,"note","title",&err);
         if(!err) n->tags=g_key_file_get_string(k,"note","tags",&err);
     } else if(g_error_matches(err,G_FILE_ERROR,G_FILE_ERROR_NOENT)) {
@@ -113,7 +122,7 @@ Study *study_open(const char *path,GError **error)
     if(!g_file_get_contents(path,&s->bytes,&len,error)) {study_free(s);return NULL;}
     s->name=g_filename_display_basename(path);
     s->hash=g_compute_checksum_for_data(G_CHECKSUM_SHA256,(guchar *)s->bytes,len);
-    s->labels_dir=g_build_filename(g_get_user_data_dir(),"notecarry","notes",s->hash,NULL);
+    s->labels_dir=g_build_filename(g_get_user_data_dir(),"notebridge","notes",s->hash,NULL);
     fz_context *ctx=s->ctx=fz_new_context(NULL,NULL,FZ_STORE_DEFAULT);
     if(!ctx) {
         g_set_error_literal(error,G_FILE_ERROR,G_FILE_ERROR_NOMEM,"MuPDF 초기화 실패");study_free(s);return NULL;

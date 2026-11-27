@@ -1,4 +1,4 @@
-# NoteCarry 공개 합성 자료 시연
+# NoteBridge 공개 합성 자료 시연
 
 이 문서의 기본 시연은 저장소에 포함된 직접 만든 합성 PDF만 사용합니다. 실제 B의 811개 이전 검증과 구분합니다. 그래픽 세션이 있는 Ubuntu 24.04 또는 일반 WSLg 터미널에서 실행합니다.
 
@@ -16,7 +16,7 @@ printf '%s\n' "$demo_out"
 ## F1: 자료 변경 비교
 
 ```sh
-./build/notecarry gui docs/f1/synthetic/old.pdf docs/f1/synthetic/new.pdf
+./build/notebridge gui docs/f1/synthetic/old.pdf docs/f1/synthetic/new.pdf
 ```
 
 1. 필기 이전이 먼저 시작되면 완료를 기다리거나 취소하고 **자료 비교**를 실행합니다.
@@ -27,7 +27,7 @@ printf '%s\n' "$demo_out"
 ## F2: 필기 이전과 기존 주석 보존
 
 ```sh
-./build/notecarry gui docs/p1/samples/B-standard.pdf docs/p1/samples/C.pdf
+./build/notebridge gui docs/p1/samples/B-standard.pdf docs/p1/samples/C.pdf
 ```
 
 B의 Highlight·Text·Ink를 새 자료로 이전하고, 새 PDF로 저장해 뷰어에서 확인합니다. 대상 C에 이미 있는 메모도 유지됩니다. 입력과 출력은 모두 합성 자료입니다.
@@ -35,7 +35,7 @@ B의 Highlight·Text·Ink를 새 자료로 이전하고, 새 PDF로 저장해 �
 ## F2: 반복 구절의 후보 검수
 
 ```sh
-./build/notecarry gui docs/f2/local/B.pdf docs/f2/local/C-repeated.pdf
+./build/notebridge gui docs/f2/local/B.pdf docs/f2/local/C-repeated.pdf
 ```
 
 1. 자동 이전되지 않은 Ink 항목을 선택합니다.
@@ -46,13 +46,13 @@ B의 Highlight·Text·Ink를 새 자료로 이전하고, 새 PDF로 저장해 �
 본문과 합쳐진 획 후보는 다음 자료로 확인할 수 있습니다. 후보 채택 결과는 원래 배경을 포함한 Stamp입니다.
 
 ```sh
-./build/notecarry gui docs/f2/visual/B-mixed.pdf docs/f2/local/C-moved.pdf
+./build/notebridge gui docs/f2/visual/B-mixed.pdf docs/f2/local/C-moved.pdf
 ```
 
 ## F3: 검색과 복습 추출
 
 ```sh
-./build/notecarry gui docs/p1/samples/B-standard.pdf
+./build/notebridge gui docs/p1/samples/B-standard.pdf
 ```
 
 1. **필기 검색·복습**에서 `review this`를 검색합니다. 이 예는 메모 문자열 검색입니다.
@@ -63,7 +63,7 @@ B의 Highlight·Text·Ink를 새 자료로 이전하고, 새 PDF로 저장해 �
 CLI에서도 같은 메모 검색을 실행할 수 있습니다.
 
 ```sh
-./build/notecarry notes docs/p1/samples/B-standard.pdf --query 'review this'
+./build/notebridge notes docs/p1/samples/B-standard.pdf --query 'review this'
 ```
 
 ## 선택: 실제 B와 통제 C
@@ -71,7 +71,7 @@ CLI에서도 같은 메모 검색을 실행할 수 있습니다.
 개발에 사용한 실제 필기본과 통제 C를 로컬에 별도로 보관한 경우 다음 명령을 사용할 수 있습니다. 두 PDF는 공개 저장소에 없습니다.
 
 ```sh
-./build/notecarry gui samples/real/B-annotated.pdf docs/p1/controlled/C-inserted.pdf
+./build/notebridge gui samples/real/B-annotated.pdf docs/p1/controlled/C-inserted.pdf
 ```
 
 이 자료의 기대 결과는 B 26쪽의 Ink 811개와 첫 페이지 삽입에 따른 대응입니다. 실제 개정 강의자료의 정확도 검증으로 설명하지 않습니다. 현재 구현·검증 수준은 [개발 상태](STATUS.md)를 참고하세요.

@@ -557,9 +557,9 @@ static void place_clip(fz_context *ctx,pdf_document *src,pdf_document *dst,const
                    (size_t)crop->w*crop->n);
         image=fz_new_image_from_pixmap(ctx,crop,NULL);
         stamp=pdf_create_annot(ctx,c,PDF_ANNOT_STAMP);
-        pdf_set_annot_icon_name(ctx,stamp,"NoteCarryCrop");
+        pdf_set_annot_icon_name(ctx,stamp,"NoteBridgeCrop");
         pdf_set_annot_rect(ctx,stamp,dest);
-        pdf_set_annot_contents(ctx,stamp,"NoteCarry manual crop (includes background)");
+        pdf_set_annot_contents(ctx,stamp,"NoteBridge manual crop (includes background)");
         pdf_set_annot_stamp_image(ctx,stamp,image);
         pdf_update_annot(ctx,stamp);
         review_item(log,"placed",clip->b_page,0,clip->c_page,"Crop",rect,&dest,adopted?"user-adopted-visual":"user-selected-body-crop","");

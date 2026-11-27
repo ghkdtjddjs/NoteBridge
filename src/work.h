@@ -1,5 +1,5 @@
-#ifndef NOTECARRY_WORK_H
-#define NOTECARRY_WORK_H
+#ifndef NOTEBRIDGE_WORK_H
+#define NOTEBRIDGE_WORK_H
 #include <glib.h>
 #include <mupdf/fitz.h>
 #include <pthread.h>

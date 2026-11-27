@@ -1,4 +1,4 @@
-# NoteCarry — 개발 AI 전달용 작업 명세
+# NoteBridge — 개발 AI 전달용 작업 명세
 
 작성 기준: 2026-11-25 / 대상 과목: ELEC462 시스템 프로그래밍
 
@@ -6,13 +6,13 @@
 
 현재 구현 인계 추가: **2026-11-26 — 이미 작성된 MuPDF 어댑터와 검증 결과를 이어받는 구체적인 작업 순서는 23절을 따른다. 기존 구현을 확인한 뒤 필요한 부분만 수정하며, P0부터 무조건 다시 만들지 않는다.**
 
-이 문서는 다른 AI에게 NoteCarry 구현을 요청할 때 함께 전달하는 개발 명세다. 현재 NoteCarry 코드가 이미 구현되었거나 아래 기술이 실제 필기 파일로 검증되었다는 뜻은 아니다. 구현 상태는 작업 저장소와 실행 결과로 확인한다.
+이 문서는 다른 AI에게 NoteBridge 구현을 요청할 때 함께 전달하는 개발 명세다. 현재 NoteBridge 코드가 이미 구현되었거나 아래 기술이 실제 필기 파일로 검증되었다는 뜻은 아니다. 구현 상태는 작업 저장소와 실행 결과로 확인한다.
 
 ---
 
 ## 0. 개발 AI에게 전달할 시작 지시문
 
-> 이 문서를 기준으로 NoteCarry를 구현해라. 먼저 작업 폴더, 기존 코드, Ubuntu 실행 환경, 설치된 라이브러리와 실제 PDF 샘플을 확인하고, 현재 상태에 맞는 첫 작업부터 실행해라. 계획 설명만 하고 끝내지 말고, 구현·빌드·실행 검증·문서 갱신까지 진행해라.
+> 이 문서를 기준으로 NoteBridge를 구현해라. 먼저 작업 폴더, 기존 코드, Ubuntu 실행 환경, 설치된 라이브러리와 실제 PDF 샘플을 확인하고, 현재 상태에 맞는 첫 작업부터 실행해라. 계획 설명만 하고 끝내지 말고, 구현·빌드·실행 검증·문서 갱신까지 진행해라.
 >
 > 프로그램과 테스트 코드는 C로 작성하고 Ubuntu 24.04에서 Makefile로 빌드되게 해라. PDF 처리를 Python, Node.js 또는 셸 스크립트에 맡긴 래퍼를 만들지 마라. 기존 프로젝트와 경쟁 도구의 소스를 복사하지 말고, 라이브러리의 공식 API를 사용하면서 비교·필기 대응·이전·검수 로직은 직접 구현해라.
 >
@@ -28,7 +28,7 @@
 
 ### 1.1 한 문장 설명
 
-**NoteCarry는 강의자료가 수정되어도 기존 PDF에 남긴 형광펜·메모·손글씨를 새 자료에 이어서 사용할 수 있도록 돕는 Linux 프로그램이다.**
+**NoteBridge는 강의자료가 수정되어도 기존 PDF에 남긴 형광펜·메모·손글씨를 새 자료에 이어서 사용할 수 있도록 돕는 Linux 프로그램이다.**
 
 사용자가 얻어야 하는 결과는 다음과 같다.
 
@@ -520,12 +520,12 @@ B/C의 차이는 서로 다른 버전의 본문 수정과 개인 필기를 동�
 
 명령 구조의 설계 기본값:
 
-    notecarry
-    notecarry inspect --input notes.pdf
-    notecarry compare --old old.pdf --new new.pdf --report comparison.json
-    notecarry migrate --annotated notes.pdf --new new.pdf --project project-dir --output result.pdf
-    notecarry migrate --base old.pdf --annotated notes.pdf --new new.pdf --project project-dir --output result.pdf
-    notecarry notes --input notes.pdf --query "동기화" --export review.md
+    notebridge
+    notebridge inspect --input notes.pdf
+    notebridge compare --old old.pdf --new new.pdf --report comparison.json
+    notebridge migrate --annotated notes.pdf --new new.pdf --project project-dir --output result.pdf
+    notebridge migrate --base old.pdf --annotated notes.pdf --new new.pdf --project project-dir --output result.pdf
+    notebridge notes --input notes.pdf --query "동기화" --export review.md
 
 첫 번째 migrate처럼 --base가 없는 실행이 제품의 기본 경로다. 합쳐진 필기나 스캔에서도 A 부재만을 이유로 명령을 거부하지 않는다. --base를 명시한 실행은 선택 보조 경로이며, 두 경로의 상태와 검증 결과를 구분한다. 비대화형 실행에서는 불확실 후보를 검수 대기 프로젝트로 저장하고 그 상태를 반환할 수 있다.
 
@@ -549,7 +549,7 @@ GUI 수동 검사와 디스플레이 없는 자동 검사를 구분한다. 사�
 ### P0. 저장소·환경 확인
 
 - 기존 코드·문서·사용자 변경을 조사한다.
-- 별도 NoteCarry 작업 범위를 정하고 기존 자료를 보존한다.
+- 별도 NoteBridge 작업 범위를 정하고 기존 자료를 보존한다.
 - Ubuntu 24.04에서 C 빌드, PDF 라이브러리 링크, GUI 실행을 확인한다.
 - 실제 샘플과 부족한 샘플을 목록화한다.
 
@@ -743,7 +743,7 @@ B만 제공되면 주석 읽기·유형 진단부터 진행할 수 있다. 실�
 
 ## 20. 독창성 설명과 참고 자료 사용
 
-NoteCarry와 같은 기본 목적의 기능은 이미 존재한다. LiquidText의 수정 문서 교체, PDF 주석 이전 도구, 상용 PDF 편집기의 주석 마이그레이션·검수 기능을 인정한다.
+NoteBridge와 같은 기본 목적의 기능은 이미 존재한다. LiquidText의 수정 문서 교체, PDF 주석 이전 도구, 상용 PDF 편집기의 주석 마이그레이션·검수 기능을 인정한다.
 
 다음 표현을 사용하지 않는다.
 
@@ -964,7 +964,7 @@ Codex의 apt 다운로드는 DNS 조회에 실패했다. 일반 사용자 Ubuntu
 - 현재 DISPLAY·WAYLAND_DISPLAY·XDG_RUNTIME_DIR와 접근 가능한 소켓을 확인한다.
 - 원인 확인 없이 DISPLAY를 덮어쓰거나 WSL 설정·샌드박스 전체를 변경하지 않는다.
 - 사용자 터미널에서는 성공했으나 Codex에서는 제한되면 그 차이와 사용자 확인 결과를 기록한다.
-- GTK 연동 검사와 NoteCarry의 검수 GUI 완성은 별도 상태다.
+- GTK 연동 검사와 NoteBridge의 검수 GUI 완성은 별도 상태다.
 - docs/p1/MuPDF-result.pdf 및 새 실제 결과를 독립 PDF 뷰어에서도 열어 위치·외관을 확인한다.
 
 ### 23.7 이후 개발 — P2와 검수 기능 확장
@@ -1012,7 +1012,7 @@ Codex의 apt 다운로드는 DNS 조회에 실패했다. 일반 사용자 Ubuntu
 
 문서를 받은 개발 AI는 현재 상태를 확인한 뒤 다음 순서로 시작한다.
 
-1. 기존 작업을 확인하고 NoteCarry의 소스·문서 작업 범위를 정한다.
+1. 기존 작업을 확인하고 NoteBridge의 소스·문서 작업 범위를 정한다.
 2. Ubuntu 24.04의 컴파일러·Make·PDF 라이브러리를 확인한다.
 3. C에서 PDF 열기 → 페이지 텍스트·좌표·주석 목록 읽기 → 새 PDF 저장을 실행한다.
 4. 외부 앱의 형광펜·메모·Ink가 실제로 읽히고 저장되는지 확인한다.

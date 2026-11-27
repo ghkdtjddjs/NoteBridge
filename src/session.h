@@ -1,5 +1,5 @@
-#ifndef NOTECARRY_SESSION_H
-#define NOTECARRY_SESSION_H
+#ifndef NOTEBRIDGE_SESSION_H
+#define NOTEBRIDGE_SESSION_H
 #include <glib.h>
 #include <mupdf/fitz.h>
 

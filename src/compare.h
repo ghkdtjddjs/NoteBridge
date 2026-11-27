@@ -1,5 +1,5 @@
-#ifndef NOTECARRY_COMPARE_H
-#define NOTECARRY_COMPARE_H
+#ifndef NOTEBRIDGE_COMPARE_H
+#define NOTEBRIDGE_COMPARE_H
 #include <glib.h>
 #include <mupdf/pdf.h>
 typedef enum { SAME, TEXT_EDIT, LAYOUT_EDIT, GRAPHIC_EDIT, ADDED, REMOVED, CANDIDATE } CompareKind;

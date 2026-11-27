@@ -1,5 +1,5 @@
-#ifndef NOTECARRY_STUDY_GUI_H
-#define NOTECARRY_STUDY_GUI_H
+#ifndef NOTEBRIDGE_STUDY_GUI_H
+#define NOTEBRIDGE_STUDY_GUI_H
 #include <gtk/gtk.h>
 #include <mupdf/pdf.h>
 

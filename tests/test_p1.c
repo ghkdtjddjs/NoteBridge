@@ -101,7 +101,7 @@ static void verify_page(fz_context *ctx,pdf_document *doc)
 
 int main(int argc,char **argv)
 {
-    char *cli=realpath(argc==2?argv[1]:"build/notecarry",NULL);
+    char *cli=realpath(argc==2?argv[1]:"build/notebridge",NULL);
     char *fixtures=realpath("build/fixtures",NULL);
     char folder[]="build/test-XXXXXX";
     require(cli && fixtures && mkdtemp(folder),"검증 폴더 생성");

@@ -129,7 +129,7 @@ static void cancel_and_retry(Background *bg,gboolean compare)
 
 static void save_race(Background *bg)
 {
-    char *dir=g_dir_make_tmp("notecarry-work-XXXXXX",NULL);
+    char *dir=g_dir_make_tmp("notebridge-work-XXXXXX",NULL);
     g_assert_nonnull(dir);
     char *path=g_build_filename(dir,"result.pdf",NULL);
     char *report=g_strconcat(path,".review.tsv",NULL);
@@ -184,7 +184,7 @@ int main(void)
     analyze(&bg,FALSE,"docs/f2/visual/B-mixed.pdf");
     ++bg.generation; /* successful old result delivered after invalidation */
     g_assert_null(background_finish(&bg));
-    analyze(&bg,TRUE,"/missing/notecarry.pdf");
+    analyze(&bg,TRUE,"/missing/notebridge.pdf");
     Job *j=background_finish(&bg);
     g_assert_nonnull(j->error);
     g_assert_null(j->comparison);

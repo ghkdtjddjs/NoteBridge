@@ -8,16 +8,16 @@ MU_LIBS := $(shell pkg-config --static --libs mupdf) $(shell pkg-config --libs h
 CAIRO := $(shell pkg-config --libs cairo)
 GTK := $(shell pkg-config --cflags --libs gtk+-3.0)
 
-all: build/notecarry
+all: build/notebridge
 build:
 	mkdir -p $@
-build/notecarry: src/background.c src/background.h src/work.c src/work.h src/local_match.c src/local_match.h src/compare.c src/compare.h src/compare_gui.c src/compare_gui.h src/study_gui.c src/study_gui.h src/study.c src/study_cli.c src/study.h src/pdf_text.c src/pdf_text.h src/gui.c src/gui.h src/session.h src/main.c src/review.c src/mupdf_io.c src/visual_review.c src/review_log.c $(CORE) src/review_log.h src/visual_review.h src/probe.h src/mupdf_io.h | build
+build/notebridge: src/background.c src/background.h src/work.c src/work.h src/local_match.c src/local_match.h src/compare.c src/compare.h src/compare_gui.c src/compare_gui.h src/study_gui.c src/study_gui.h src/study.c src/study_cli.c src/study.h src/pdf_text.c src/pdf_text.h src/gui.c src/gui.h src/session.h src/main.c src/review.c src/mupdf_io.c src/visual_review.c src/review_log.c $(CORE) src/review_log.h src/visual_review.h src/probe.h src/mupdf_io.h | build
 	$(CC) $(CPPFLAGS) $(MU_CFLAGS) $(CFLAGS) $(WARN) $(filter %.c,$^) -o $@ $(LDFLAGS) $(MU_LIBS) $(CAIRO) $(shell pkg-config --libs lept) $(GTK)
 build/fixtures: tests/fixtures.c $(CORE) src/probe.h | build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) $(filter %.c,$^) -o $@ $(LDFLAGS)
 build/test-p1: tests/test_p1.c | build
 	$(CC) $(CPPFLAGS) $(MU_CFLAGS) $(CFLAGS) $(WARN) $< -o $@ $(LDFLAGS) $(MU_LIBS)
-test: build/test-background build/test-compare build/notecarry build/fixtures build/test-p1 build/test-session build/controlled build/test-translation build/test-study build/test-local build/test-visual
+test: build/test-background build/test-compare build/notebridge build/fixtures build/test-p1 build/test-session build/controlled build/test-translation build/test-study build/test-local build/test-visual
 	build/test-background
 	build/test-p1
 	build/test-session
@@ -32,12 +32,12 @@ test: build/test-background build/test-compare build/notecarry build/fixtures bu
 	else \
 		printf '%s\n' 'SKIP: private B PDF not provided; real Ink audit not run.'; \
 	fi
-test-real: build/notecarry build/controlled
+test-real: build/notebridge build/controlled
 	@test -r samples/real/B-annotated.pdf || { printf '%s\n' 'Missing private development fixture: samples/real/B-annotated.pdf'; exit 1; }
 	@test -r docs/p1/controlled/C-inserted.pdf || { printf '%s\n' 'Missing private controlled C: docs/p1/controlled/C-inserted.pdf'; exit 1; }
 	$(MAKE) test
 clean:
-	$(RM) build/test-background build/test-compare build/notecarry build/fixtures build/test-p1 build/gtk-smoke build/test-session build/controlled build/test-translation build/test-study build/test-local build/test-visual
+	$(RM) build/test-background build/test-compare build/notebridge build/fixtures build/test-p1 build/gtk-smoke build/test-session build/controlled build/test-translation build/test-study build/test-local build/test-visual
 build/gtk-smoke: tests/gtk_smoke.c | build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) $< -o $@ $(LDFLAGS) $(GTK)
 .PHONY: all test test-real clean

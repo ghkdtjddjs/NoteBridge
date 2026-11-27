@@ -1,5 +1,5 @@
-#ifndef NOTECARRY_LOCAL_MATCH_H
-#define NOTECARRY_LOCAL_MATCH_H
+#ifndef NOTEBRIDGE_LOCAL_MATCH_H
+#define NOTEBRIDGE_LOCAL_MATCH_H
 #include "compare.h"
 #include "review_log.h"
 

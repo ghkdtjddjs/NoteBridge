@@ -1,5 +1,5 @@
-#ifndef NOTECARRY_VISUAL_REVIEW_H
-#define NOTECARRY_VISUAL_REVIEW_H
+#ifndef NOTEBRIDGE_VISUAL_REVIEW_H
+#define NOTEBRIDGE_VISUAL_REVIEW_H
 #include "review_log.h"
 #include "compare.h"
 #include <mupdf/pdf.h>

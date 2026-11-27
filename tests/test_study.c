@@ -39,6 +39,32 @@ static void verify_image(Study *s,StudyNote *n,const char *file)
     if(n->object==355) g_assert_true(has_ink);
     fz_drop_pixmap(ctx,full);fz_drop_page(ctx,(fz_page *)page);g_object_unref(png);
 }
+static void verify_legacy_labels(Study **fixture,const char *work)
+{
+    GError *error=NULL;
+    StudyNote *n=g_ptr_array_index((*fixture)->notes,0);
+    int page=n->page,object=n->object;
+    char *name=g_strdup_printf("%d-%d.ini",page,object);
+    char *dir=g_build_filename(work,"notecarry","notes",(*fixture)->hash,NULL);
+    char *path=g_build_filename(dir,name,NULL);
+    const char *legacy="[note]\ntitle=기존 제목\ntags=LegacyTag\n";
+    g_assert_cmpint(g_mkdir_with_parents(dir,0700),==,0);
+    g_assert_true(g_file_set_contents(path,legacy,-1,&error));g_assert_no_error(error);
+    study_free(*fixture);
+    *fixture=study_open("docs/p1/samples/B-standard.pdf",&error);g_assert_no_error(error);
+    g_assert_nonnull(*fixture);n=lookup(*fixture,page,object);
+    g_assert_cmpstr(n->title,==,"기존 제목");g_assert_cmpstr(n->tags,==,"LegacyTag");
+    g_assert_true(study_label(*fixture,n,"새 제목","NewTag",&error));g_assert_no_error(error);
+    study_free(*fixture);
+    *fixture=study_open("docs/p1/samples/B-standard.pdf",&error);g_assert_no_error(error);
+    g_assert_nonnull(*fixture);n=lookup(*fixture,page,object);
+    g_assert_cmpstr(n->title,==,"새 제목");g_assert_cmpstr(n->tags,==,"NewTag");
+    char *bytes=NULL;
+    g_assert_true(g_file_get_contents(path,&bytes,NULL,&error));g_assert_no_error(error);
+    g_assert_cmpstr(bytes,==,legacy);
+    g_free(bytes);g_free(path);g_free(dir);g_free(name);
+    puts("PASS: legacy labels readable, new labels take priority, legacy data preserved");
+}
 int main(void)
 {
     char *work=g_canonicalize_filename("build/f3-test-XXXXXX",NULL);
@@ -48,6 +74,7 @@ int main(void)
     Study *fixture=study_open("docs/p1/samples/B-standard.pdf",&error);g_assert_no_error(error);
     g_assert_cmpuint(hits(fixture,"REVIEW THIS"),==,1);
     g_assert_cmpuint(hits(fixture,"Lecture one"),==,1);
+    verify_legacy_labels(&fixture,work);
     if(!g_file_test(real,G_FILE_TEST_IS_REGULAR)) {
         study_free(fixture);g_free(work);
         puts("PASS: synthetic F3 memo/body search");
@@ -90,7 +117,7 @@ int main(void)
     g_assert_cmpuint(files,==,3);g_assert_false(study_export(s,moved,&error));g_clear_error(&error);
     /* Use a real F2 engine report and reject the same report for a different B. */
     char *pdf=g_build_filename(work,"result.pdf",NULL);
-    char *args[]={"build/notecarry","roundtrip","docs/p1/samples/B-standard.pdf","docs/p1/samples/C.pdf",pdf,NULL};
+    char *args[]={"build/notebridge","roundtrip","docs/p1/samples/B-standard.pdf","docs/p1/samples/C.pdf",pdf,NULL};
     int status;g_assert_true(g_spawn_sync(NULL,args,NULL,0,NULL,NULL,NULL,NULL,&status,&error));g_assert_no_error(error);
     g_assert_true(g_spawn_check_wait_status(status,&error));g_assert_no_error(error);
     char *report=g_strconcat(pdf,".review.tsv",NULL);

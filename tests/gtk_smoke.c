@@ -14,8 +14,8 @@ int main(int argc,char **argv)
         return 1;
     }
     GtkWidget *window=gtk_window_new(GTK_WINDOW_TOPLEVEL);
-    gtk_window_set_title(GTK_WINDOW(window),"NoteCarry GTK 연결 확인");
-    gtk_container_add(GTK_CONTAINER(window),gtk_label_new("NoteCarry GTK 연결 확인"));
+    gtk_window_set_title(GTK_WINDOW(window),"NoteBridge GTK 연결 확인");
+    gtk_container_add(GTK_CONTAINER(window),gtk_label_new("NoteBridge GTK 연결 확인"));
     gtk_widget_show_all(window);
     gdk_display_sync(gtk_widget_get_display(window));
     int mapped=gtk_widget_get_mapped(window);

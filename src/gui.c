@@ -409,7 +409,7 @@ static void save(GtkButton *button,gpointer data)
     if(s->bg.job || !s->plan) return;
     GtkWidget *dialog=gtk_file_chooser_dialog_new("새 결과 PDF 저장",GTK_WINDOW(s->window),
         GTK_FILE_CHOOSER_ACTION_SAVE,"취소",GTK_RESPONSE_CANCEL,"저장",GTK_RESPONSE_ACCEPT,NULL);
-    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(dialog),"NoteCarry-result.pdf");
+    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(dialog),"NoteBridge-result.pdf");
     if(gtk_dialog_run(GTK_DIALOG(dialog))==GTK_RESPONSE_ACCEPT) {
         Job *j=g_new0(Job,1);j->out=gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
         start(s,j);
@@ -456,7 +456,7 @@ int review_gui(const char *b,const char *c)
 {
     if(!gtk_init_check(NULL,NULL)) {g_printerr("GTK 디스플레이 연결 실패\n");return 1;}
     Screen s={.selected=-1};
-    s.window=gtk_window_new(GTK_WINDOW_TOPLEVEL);gtk_window_set_title(GTK_WINDOW(s.window),"NoteCarry 필기 검수");
+    s.window=gtk_window_new(GTK_WINDOW_TOPLEVEL);gtk_window_set_title(GTK_WINDOW(s.window),"NoteBridge 필기 검수");
     gtk_window_set_default_size(GTK_WINDOW(s.window),1180,690);
     s.content=gtk_box_new(GTK_ORIENTATION_VERTICAL,5);gtk_container_add(GTK_CONTAINER(s.window),s.content);
     GtkWidget *bar=s.bar=pack(s.content,gtk_box_new(GTK_ORIENTATION_HORIZONTAL,4),FALSE);

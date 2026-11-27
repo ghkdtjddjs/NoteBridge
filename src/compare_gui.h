@@ -1,5 +1,5 @@
-#ifndef NOTECARRY_COMPARE_GUI_H
-#define NOTECARRY_COMPARE_GUI_H
+#ifndef NOTEBRIDGE_COMPARE_GUI_H
+#define NOTEBRIDGE_COMPARE_GUI_H
 #include <gtk/gtk.h>
 #include "compare.h"
 void compare_dialog(GtkWindow *parent,Comparison *c);

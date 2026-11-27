@@ -1,5 +1,5 @@
-#ifndef NOTECARRY_REVIEW_LOG_H
-#define NOTECARRY_REVIEW_LOG_H
+#ifndef NOTEBRIDGE_REVIEW_LOG_H
+#define NOTEBRIDGE_REVIEW_LOG_H
 #include <mupdf/fitz.h>
 #include <stdio.h>
 #include "session.h"

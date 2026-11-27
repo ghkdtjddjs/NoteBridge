@@ -40,7 +40,7 @@ int main(int argc,char **argv)
 {
     setlocale(LC_CTYPE,"");
     if(argc>=2 && !strcmp(argv[1],"compare")) {
-        if(argc!=4 && argc!=5) {fputs("사용법: notecarry compare OLD.pdf NEW.pdf [REPORT.tsv]\n",stderr);return 1;}
+        if(argc!=4 && argc!=5) {fputs("사용법: notebridge compare OLD.pdf NEW.pdf [REPORT.tsv]\n",stderr);return 1;}
         GError *error=NULL;
         Comparison *c=compare_open(argv[2],argv[3],&error);
         if(c && argc==5) compare_save(c,argv[4],&error);
@@ -83,6 +83,6 @@ int main(int argc,char **argv)
         int rc=optional_base(argv[2],argv[3],argv[4],argv[5]);
         return rc<0?-rc:rc;
     }
-    fputs("사용법: notecarry compare OLD NEW [REPORT.tsv] | gui [B [C]] | notes --help | inspect [--chars|--notes] FILE | roundtrip B C OUT [--base A] | place-region B C OUT BP X0 Y0 X1 Y1 CP X Y | flat A B C MASK.pdf\n",stderr);
+    fputs("사용법: notebridge compare OLD NEW [REPORT.tsv] | gui [B [C]] | notes --help | inspect [--chars|--notes] FILE | roundtrip B C OUT [--base A] | place-region B C OUT BP X0 Y0 X1 Y1 CP X Y | flat A B C MASK.pdf\n",stderr);
     return 1;
 }

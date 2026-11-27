@@ -1,4 +1,4 @@
-# NoteCarry 개발 상태
+# NoteBridge 개발 상태
 
 기준: 2026-11-27. 아래 기존 실행 결과는 WSL2 Ubuntu 24.04.4에서의 개발 보고와 사용자 확인에 근거합니다. GitHub 공개본에는 실제 강의 PDF와 그 파생 결과를 포함하지 않습니다.
 
@@ -65,3 +65,22 @@ pthread·GTK·MuPDF 함수나 라이브러리 내부 호출은 시스템콜 수�
 - 의미 있는 시스템콜 7종과 pthread 기반 실행 제어
 
 최종 발표용 분량은 `cloc --include-lang=C .`로 재확인하고, 앱 구현은 `cloc --include-lang=C src`로 별도 제시합니다.
+
+
+## 2026-11-27: NoteBridge 이름 적용
+
+프로젝트 이름은 **NoteBridge(노트브릿지)**, 실행 파일은 `build/notebridge`입니다. GUI 제목·기본 결과 파일명·CLI 사용법·Makefile·테스트 호출·개발 지시서 이름을 함께 갱신했습니다.
+
+제목·태그의 새 저장 경로는 `$XDG_DATA_HOME/notebridge/notes/<PDF SHA-256>/`입니다. 새 경로에 해당 항목이 없으면 기존 `notecarry/notes/` 항목을 읽고, 이후 수정은 새 경로에 저장합니다. 기존 항목 읽기, 새 항목 우선 적용, 기존 파일 보존을 확인하는 합성 C 회귀를 `tests/test_study.c`에 추가했습니다.
+
+실제 WSL 작업 폴더 `~/projects/notecarry`와 과거 보고서의 실제 파일 경로는 유지했습니다. 기존 P1 합성 PDF의 바이트 정규화에 쓰는 내부 식별자도 유지했습니다. 이 두 값은 현재 제품 표시 이름이 아닙니다.
+
+이름 변경 후 Linux 빌드·실행은 아직 확인하지 못했습니다. Windows 실행 환경의 `wsl.exe`가 `Wsl/E_ACCESSDENIED`로 종료되어, 일반 Ubuntu 터미널에서 다음을 실행해야 합니다.
+
+```sh
+cd ~/projects/notecarry
+make && make test
+./build/notebridge gui
+```
+
+위의 이전 기능 검증 결과는 이름 변경 후의 새 실행 결과와 구분합니다.

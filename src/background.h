@@ -1,5 +1,5 @@
-#ifndef NOTECARRY_BACKGROUND_H
-#define NOTECARRY_BACKGROUND_H
+#ifndef NOTEBRIDGE_BACKGROUND_H
+#define NOTEBRIDGE_BACKGROUND_H
 #include "work.h"
 #include "compare.h"
 #include "session.h"

@@ -1,8 +1,8 @@
-# NoteCarry
+# NoteBridge
 
 **강의자료가 바뀌어도 기존 필기를 이어서 사용할 수 있도록 돕는 Linux PDF 프로그램**
 
-NoteCarry는 기존 필기본과 새 자료를 비교하고, 대응 위치가 확실한 필기는 이전하며, 위치가 애매한 필기는 사용자가 검수할 수 있도록 돕습니다. 필기 검색과 출처를 포함한 복습 자료 추출도 제공합니다.
+NoteBridge는 기존 필기본과 새 자료를 비교하고, 대응 위치가 확실한 필기는 이전하며, 위치가 애매한 필기는 사용자가 검수할 수 있도록 돕습니다. 필기 검색과 출처를 포함한 복습 자료 추출도 제공합니다.
 
 ELEC462 시스템 프로그래밍 3조 팀 프로젝트이며, Ubuntu 24.04에서 C로 구현했습니다. GitHub 저장소 주소는 기존 `ghkdtjddjs/ShellShare`를 유지합니다.
 
@@ -57,7 +57,7 @@ fc-cache -f
 git clone https://github.com/ghkdtjddjs/ShellShare.git
 cd ShellShare
 make
-./build/notecarry gui
+./build/notebridge gui
 ```
 
 GUI에서 기존 필기본 B와 새 자료 C를 선택합니다.
@@ -70,7 +70,7 @@ GUI에서 기존 필기본 B와 새 자료 C를 선택합니다.
 필기 검색과 복습 자료 추출만 사용할 때는 B만 열어도 됩니다.
 
 ```bash
-./build/notecarry gui "/path/to/B.pdf"
+./build/notebridge gui "/path/to/B.pdf"
 ```
 
 **필기 검색·복습**에서 검색한 항목을 **모으기**로 선택한 뒤 **선택 항목 내보내기**를 실행합니다. 새 출력 폴더에 `review.md`와 원문 영역 PNG가 생성됩니다. 폴더를 옮길 때는 Markdown과 이미지 파일을 함께 옮기세요.
@@ -78,8 +78,8 @@ GUI에서 기존 필기본 B와 새 자료 C를 선택합니다.
 ### 합성 자료로 바로 실행
 
 ```bash
-./build/notecarry gui docs/p1/samples/B-standard.pdf docs/p1/samples/C.pdf
-./build/notecarry notes docs/p1/samples/B-standard.pdf --query "review this"
+./build/notebridge gui docs/p1/samples/B-standard.pdf docs/p1/samples/C.pdf
+./build/notebridge notes docs/p1/samples/B-standard.pdf --query "review this"
 ```
 
 위 예제는 직접 만든 합성 PDF를 사용합니다. 개인 PDF 없이 따라 할 수 있는 전체 시연 순서는 [시연 문서](docs/DEMO.md)에 있습니다.
@@ -90,16 +90,16 @@ GUI에서 기존 필기본 B와 새 자료 C를 선택합니다.
 
 ```bash
 # 자료 비교: 보고서 경로를 생략하면 터미널에 TSV 출력
-./build/notecarry compare "/path/to/old.pdf" "/path/to/new.pdf"
+./build/notebridge compare "/path/to/old.pdf" "/path/to/new.pdf"
 
 # 자료 비교 보고서 저장
-./build/notecarry compare "/path/to/old.pdf" "/path/to/new.pdf" "build/comparison-01.tsv"
+./build/notebridge compare "/path/to/old.pdf" "/path/to/new.pdf" "build/comparison-01.tsv"
 
 # 필기 이전 및 검수 보고서 생성
-./build/notecarry roundtrip "/path/to/B.pdf" "/path/to/C.pdf" "build/result-01.pdf"
+./build/notebridge roundtrip "/path/to/B.pdf" "/path/to/C.pdf" "build/result-01.pdf"
 
 # 두 입력을 지정해 GUI 실행
-./build/notecarry gui "/path/to/B.pdf" "/path/to/C.pdf"
+./build/notebridge gui "/path/to/B.pdf" "/path/to/C.pdf"
 ```
 
 ## 지원 범위와 한계
@@ -165,3 +165,11 @@ make test-real
 - [공개 합성 자료 시연 절차](docs/DEMO.md)
 
 넓은 필기·문서 지원은 개발 목표이며, 위 지원표에서 미구현·미검증으로 표시한 항목은 완료 기능에 포함하지 않습니다.
+
+## 이름 변경과 기존 데이터
+
+프로젝트 이름과 실행 파일명을 **NoteBridge(노트브릿지)**, `build/notebridge`로 통일했습니다. 제목·태그는 `$XDG_DATA_HOME/notebridge/notes/<PDF SHA-256>/`에 저장합니다. 새 경로에 데이터가 없으면 이전 버전의 `notecarry/notes/` 데이터도 읽으며, 이후 수정은 새 경로에 저장합니다.
+
+현재 사용 중인 WSL 개발 폴더 `~/projects/notecarry`는 실행 중인 개발 세션을 위해 유지합니다. 이 폴더에서도 `make` 후 `./build/notebridge gui`로 실행합니다. 기존 합성 PDF의 내부 형식 식별자는 호환성을 위해 유지합니다.
+
+이름 변경과 기존 제목·태그 읽기 호환성의 Linux 실행 검증은 아직 완료하지 않았습니다.

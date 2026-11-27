@@ -1,5 +1,5 @@
-#ifndef NOTECARRY_STUDY_H
-#define NOTECARRY_STUDY_H
+#ifndef NOTEBRIDGE_STUDY_H
+#define NOTEBRIDGE_STUDY_H
 #include <glib.h>
 #include <mupdf/pdf.h>
 

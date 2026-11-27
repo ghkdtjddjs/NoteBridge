@@ -170,7 +170,7 @@ static int regression(char *tool,char *source)
     snprintf(control,sizeof control,"%s/control.pdf",dir);
     snprintf(result,sizeof result,"%s/result.pdf",dir);
     return run((char *[]){tool,"create",source,control,NULL}) ||
-        run((char *[]){"build/notecarry","roundtrip",source,control,result,NULL}) ||
+        run((char *[]){"build/notebridge","roundtrip",source,control,result,NULL}) ||
         run((char *[]){tool,"audit",source,control,result,NULL});
 }
 

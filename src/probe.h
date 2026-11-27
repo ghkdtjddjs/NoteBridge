@@ -1,5 +1,5 @@
-#ifndef NOTECARRY_PROBE_H
-#define NOTECARRY_PROBE_H
+#ifndef NOTEBRIDGE_PROBE_H
+#define NOTEBRIDGE_PROBE_H
 
 #include <stdio.h>
 enum { W = 128, H = 96, MAX_PAGES = 4, MAX_NOTES = 8 };
