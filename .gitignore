@@ -1,0 +1,13 @@
+/build/
+/samples/real/
+/docs/p1/controlled/
+/docs/f3/real-B/
+/docs/f1/controlled.tsv
+/복습자료/
+/test_file/
+*.o
+*.log
+*.tmp
+.env
+.env.*
+.git-credentials

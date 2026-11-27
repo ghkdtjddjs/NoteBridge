@@ -1,0 +1,7 @@
+# B-SHA256	da524ca8ac67b797ec1712a19c33ef700916801d8b26f6cdf5dad86086fb5df0
+# B	/home/seung/projects/notecarry/docs/f2/visual/B-mixed.pdf
+# C	/home/seung/projects/notecarry/docs/f2/local/C-moved.pdf
+status	b_page	b_object	c_page	kind	b_rect	c_rect	reason	memo
+review	1	6	1	Ink	42.000 69.000 165.000 87.000	80.000 91.000 203.000 109.000	local-region-changed	
+# local-reference	1	6	Rate -12 points
+# local-candidate	1	6	1	80.000	91.000	16	본문 변경	88.00 90.82 196.00 105.80

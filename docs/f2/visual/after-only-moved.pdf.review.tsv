@@ -1,0 +1,8 @@
+# B-SHA256	80661181049007ca437e269b45f73a6ee6750549cba4b9223b6e567bcec9b0ad
+# B	/home/seung/projects/notecarry/docs/f2/local/B.pdf
+# C	/home/seung/projects/notecarry/docs/f2/local/C-only-moved.pdf
+status	b_page	b_object	c_page	kind	b_rect	c_rect	reason	memo
+placed	1	6	1	Ink	42.000 69.000 165.000 87.000	80.000 91.000 203.000 109.000	local-translation	
+# local-reference	1	6	Rate -12 points
+# local-candidate	1	6	1	80.000	91.000	16	배치 변경	88.00 90.82 196.00 105.80
+info	1	0	1	Body	50.000 68.816 158.000 83.804	88.000 90.816 196.000 105.804	f1-layout-change	동일 문자열, 본문 렌더 또는 페이지 크기 차이

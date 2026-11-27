@@ -1,0 +1,9 @@
+# B-SHA256	da524ca8ac67b797ec1712a19c33ef700916801d8b26f6cdf5dad86086fb5df0
+# B	/home/seung/projects/notecarry/docs/f2/visual/B-mixed.pdf
+# C	/home/seung/projects/notecarry/docs/f2/local/C-moved.pdf
+status	b_page	b_object	c_page	kind	b_rect	c_rect	reason	memo
+review	1	6	1	Ink	42.000 69.000 165.000 87.000	80.000 91.000 203.000 109.000	local-region-changed	
+# local-reference	1	6	Rate -12 points
+# local-candidate	1	6	1	80.000	91.000	16	본문 변경	88.00 90.82 196.00 105.80
+info	1	0	1	Body	30.000 184.816 202.800 199.804	30.000 184.816 210.000 199.804	f1-text-change	인접 문자쌍 유사도 0.90 · 양방향 단독 우세
+review	1	0	1	Visual	48.000 74.000 160.000 80.000	86.000 96.000 198.000 102.000	unexplained-after-text-comparison	주변 Ink의 유일한 구절 대응 위치를 제안

@@ -1,0 +1,8 @@
+# B-SHA256	80661181049007ca437e269b45f73a6ee6750549cba4b9223b6e567bcec9b0ad
+# B	/home/seung/projects/notecarry/docs/f2/local/B.pdf
+# C	/home/seung/projects/notecarry/docs/f2/local/C-repeated.pdf
+status	b_page	b_object	c_page	kind	b_rect	c_rect	reason	memo
+review	1	6	1	Ink	42.000 69.000 165.000 87.000	42.000 69.000 165.000 87.000	local-multiple	
+# local-reference	1	6	Rate -12 points
+# local-candidate	1	6	1	42.000	69.000	8	본문 변경	50.00 68.82 158.00 83.80
+# local-candidate	1	6	1	102.000	109.000	8	본문 변경	110.00 108.82 218.00 123.80
