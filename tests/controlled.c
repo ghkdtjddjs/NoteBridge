@@ -177,6 +177,12 @@ static int regression(char *tool,char *source)
 int main(int argc,char **argv)
 {
     if(argc==3 && !strcmp(argv[1],"regression")) return regression(argv[0],argv[2]);
+    if(argc==3 && !strcmp(argv[1],"optional-regression")) {
+        if(access(argv[2],R_OK)==0) return regression(argv[0],argv[2]);
+        if(errno!=ENOENT && errno!=EACCES) {perror(argv[2]);return 1;}
+        puts("SKIP: private B PDF unavailable; real Ink audit not run.");
+        return 0;
+    }
     int create=argc==4 && !strcmp(argv[1],"create");
     if(!create && !(argc==5 && !strcmp(argv[1],"audit"))) return 1;
     fz_context *ctx=fz_new_context(NULL,NULL,FZ_STORE_DEFAULT);

@@ -33,15 +33,11 @@ test: build/test-image-pdf build/test-image-match build/test-background build/te
 	build/test-visual
 	build/test-study
 	build/test-compare
-	@if test -r samples/real/B-annotated.pdf; then \
-		build/controlled regression samples/real/B-annotated.pdf > build/controlled-audit.tsv && \
-		tail -1 build/controlled-audit.tsv; \
-	else \
-		printf '%s\n' 'SKIP: private B PDF not provided; real Ink audit not run.'; \
-	fi
-test-real: build/notebridge build/controlled
-	@test -r samples/real/B-annotated.pdf || { printf '%s\n' 'Missing private development fixture: samples/real/B-annotated.pdf'; exit 1; }
-	@test -r docs/p1/controlled/C-inserted.pdf || { printf '%s\n' 'Missing private controlled C: docs/p1/controlled/C-inserted.pdf'; exit 1; }
+	build/controlled optional-regression samples/real/B-annotated.pdf > build/controlled-audit.tsv
+	tail -1 build/controlled-audit.tsv
+test-real: build/notebridge build/controlled samples/real/B-annotated.pdf docs/p1/controlled/C-inserted.pdf
+	test -r samples/real/B-annotated.pdf
+	test -r docs/p1/controlled/C-inserted.pdf
 	$(MAKE) test
 clean:
 	$(RM) build/test-image-match build/test-image-pdf

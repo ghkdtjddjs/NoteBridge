@@ -53,6 +53,8 @@ fc-cache -f
 
 ## 빌드와 실행
 
+프로그램과 테스트는 C로 작성했습니다. 프로젝트 최상위에서 `make`로 빌드하고 `make test`로 C 테스트를 실행합니다.
+
 ```bash
 git clone https://github.com/ghkdtjddjs/ShellShare.git
 cd ShellShare

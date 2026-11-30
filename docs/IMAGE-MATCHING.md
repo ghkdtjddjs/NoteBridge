@@ -35,9 +35,13 @@ GUI는 포함한 이미지 영역과 배경을 페이지 본문에 넣는다. �
 이때만 검사 코드에 기록한 정답표(1→1, 2..14→4..16)와 대조한다. 정답표는 앱에
 전달되지 않으며 실제 PDF는 공개 저장소에 포함하지 않는다.
 
-```bash
-bash scripts/verify-image-matching.sh "Demo-A.pdf 경로" "Demo-B.pdf 경로"
+공개 샘플 전체를 검증하려면 프로젝트 최상위에서 `make test`를 실행한다.
+위 비공개 PDF 쌍이 있으면 다음 두 명령으로 해당 쌍을 추가로 검증하고 대응표를 출력한다.
+
+```text
+./build/test-image-pdf "Demo-A.pdf 경로" "Demo-B.pdf 경로"
+./build/notebridge compare "Demo-A.pdf 경로" "Demo-B.pdf 경로"
 ```
 
-검증 로그와 대응 보고서는 매번 새 `build/image-check.XXXXXX/`에 저장된다.
-입력 PDF는 덮어쓰지 않는다.
+C 테스트는 출력한 `build/image-pdf-XXXXXX/`에 결과를 보관한다. 대응표를 TSV로 저장하려면
+`compare`의 마지막 인수로 새 파일 이름을 지정한다.
