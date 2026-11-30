@@ -2,6 +2,7 @@
 #include "work.h"
 #include "compare.h"
 #include "pdf_text.h"
+#include "image_match.h"
 #include <errno.h>
 #include <math.h>
 #include <unistd.h>
@@ -14,11 +15,13 @@ typedef struct {
     guint32 tiles[16][16];
     int mate;
     gboolean candidate;
+    NBImage visual;
 } Page;
 
 static void free_page(gpointer data)
 {
     Page *p=data;
+    nb_image_drop(&p->visual);
     g_array_unref(p->chars);g_array_unref(p->boxes);g_array_unref(p->grams);g_free(p);
 }
 static void free_row(gpointer data)
@@ -52,6 +55,9 @@ static void index_page(fz_context *ctx,pdf_page *page,Page *p)
         float scale=fminf(1,1800/edge);
         pix=fz_new_pixmap_from_page_contents(ctx,(fz_page *)page,fz_scale(scale,scale),fz_device_rgb(ctx),0);
         fz_md5_pixmap(ctx,pix,p->pixel_hash);
+        if(!nb_image_init(&p->visual,pix->samples,pix->w,pix->h,pix->stride,pix->n,
+                         p->bounds.x1-p->bounds.x0,p->bounds.y1-p->bounds.y0))
+            fz_throw(ctx,FZ_ERROR_GENERIC,"이미지 페이지 색인 할당 실패");
         /* Coarse visual localization is also available for diagrams without glyphs. */
         for(int y=0;y<pix->h;y++) {
             const unsigned char *rgb=pix->samples+y*pix->stride;
@@ -128,7 +134,7 @@ static double similarity(const Page *a,const Page *b)
     }
     return common?2.*common/(a->grams->len+(double)b->grams->len):0;
 }
-typedef struct {int a,b,rank;double score;} Edge;
+typedef struct {int a,b,rank;double score;gboolean visual;NBImageMatch alignment;} Edge;
 typedef struct {double best,second;int edge;} Best;
 static void consider(Best *best,double value,int index)
 {
@@ -146,8 +152,14 @@ static void match(fz_context *ctx,GPtrArray *a,GPtrArray *b,GArray *edges)
         if(same && equal_image(x,y)) e.rank=3;
         else if(same && x->chars->len) e.rank=2;
         else {
-            e.score=similarity(x,y);
-            if(e.score<.30 && x->chars->len && y->chars->len) continue;
+            if(!x->chars->len || !y->chars->len) {
+                e.alignment=nb_image_match(&x->visual,&y->visual);
+                if(!e.alignment.valid) continue;
+                e.visual=TRUE;e.score=e.alignment.score;
+            } else {
+                e.score=similarity(x,y);
+                if(e.score<.30) continue;
+            }
             e.rank=1;
         }
         g_array_append_val(edges,e);
@@ -166,7 +178,8 @@ static void match(fz_context *ctx,GPtrArray *a,GPtrArray *b,GArray *edges)
             Edge e=g_array_index(edges,Edge,k);
             if(at(a,e.a)->mate>=0 || at(b,e.b)->mate>=0) continue;
             if(e.rank!=rank || old[e.a].edge!=(int)k || new[e.b].edge!=(int)k) continue;
-            if(e.score<.72 || e.score-old[e.a].second<.12 || e.score-new[e.b].second<.12) continue;
+            double threshold=e.visual?.92:.72,margin=e.visual?.08:.12;
+            if(e.score<threshold || e.score-old[e.a].second<margin || e.score-new[e.b].second<margin) continue;
             /* A weaker match must not claim either end of an unresolved stronger tie. */
             if(at(a,e.a)->candidate || at(b,e.b)->candidate) continue;
             at(a,e.a)->mate=e.b;at(b,e.b)->mate=e.a;
@@ -293,10 +306,18 @@ static void build_rows(fz_context *ctx,Comparison *c,GPtrArray *a,GPtrArray *b)
             if(e.rank==3) reason=g_strdup(confirmed?"본문 문자열·페이지 크기·본문 렌더 일치":"동일 본문·렌더 반복, 대응 모호");
             else if(e.rank==2) reason=g_strdup(confirmed?"동일 문자열, 본문 렌더 또는 페이지 크기 차이":"동일 문자열의 경쟁 후보");
             else if(e.rank==0) reason=g_strdup("양쪽에 한 쪽씩 남은 같은 위치, 문자열 근거 부족");
-            else if(!x->chars->len || !y->chars->len) reason=g_strdup("추출 문자 부족, 시각 대응 검수 필요");
+            else if(e.visual) reason=g_strdup_printf("이미지 대응 %.3f · %s · 여백·배율 보정",e.score,
+                confirmed?"양방향 단독 우세":"유사도 부족 또는 경쟁 후보");
             else reason=g_strdup_printf("인접 문자쌍 유사도 %.2f · %s",e.score,confirmed?"양방향 단독 우세":"약한 근거 또는 경쟁 후보");
             CompareRow *r=row(c,e.a,e.b,confirmed?SAME:CANDIDATE,reason);g_free(reason);
-            describe(r,x,y);
+            if(e.visual) {
+                r->image_matched=TRUE;r->image_score=e.score;
+                r->image_transform=fz_make_matrix(e.alignment.sx,0,0,e.alignment.sy,
+                    y->bounds.x0+e.alignment.tx-e.alignment.sx*x->bounds.x0,
+                    y->bounds.y0+e.alignment.ty-e.alignment.sy*x->bounds.y0);
+                if(confirmed) r->kind=GRAPHIC_EDIT;
+                r->mark[0]=x->bounds;r->mark[1]=y->bounds;
+            } else describe(r,x,y);
             if(confirmed) for(guint i=0;i<a->len;i++) {
                 int other=at(a,i)->mate;
                 if(other>=0 && (((int)i<e.a && other>e.b) || ((int)i>e.a && other<e.b))) {

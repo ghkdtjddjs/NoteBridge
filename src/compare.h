@@ -10,6 +10,9 @@ typedef struct {
     char *reason,*excerpt[2];
     fz_rect mark[2];
     GArray *changed_glyphs[2];
+    gboolean image_matched;
+    fz_matrix image_transform;
+    double image_score;
 } CompareRow;
 typedef struct {
     fz_context *ctx;

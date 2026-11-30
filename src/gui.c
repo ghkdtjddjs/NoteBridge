@@ -3,12 +3,15 @@
 #include "compare_gui.h"
 #include "session.h"
 #include "study_gui.h"
+#include "page_review.h"
 #include <gtk/gtk.h>
 #include <mupdf/pdf.h>
 #include <math.h>
 
 typedef struct {
     Background bg;
+    PageReview pages;
+    GtkWidget *stack,*switcher,*detail,*detail_heading;
     GtkWidget *bar,*middle,*tools,*progress,*cancel;
     GtkWidget *window,*content,*file_b,*file_c,*tree,*page,*x,*y,*message,*save,*confirm,*hold,*choices,*counts;
     GtkListStore *list;
@@ -27,24 +30,27 @@ static ReviewRow *current(Screen *s)
 }
 static void review_counts(Screen *s)
 {
-    int notes=0,body=0,pending=0,adopted=0,excluded=0,pages=0;
+    int notes=0,body=0,pending=0,adopted=0,excluded=0,pages=0,recommended=0,included=0;
     if(!s->plan) {gtk_label_set_text(GTK_LABEL(s->counts),"");return;}
     for(guint i=0;i<s->plan->rows->len;i++) {
         ReviewRow *r=&g_array_index(s->plan->rows,ReviewRow,i);
+        included+=review_included(r);
         if(r->object) ++notes;
         else if(!strcmp(r->kind,"Body")) ++body;
         else if(!strcmp(r->kind,"Visual")) {
-            if(r->decision==CONFIRMED) ++adopted;
+            if(r->decision==RECOMMENDED) ++recommended;
+            else if(r->decision==CONFIRMED) ++adopted;
             else if(r->decision==EXCLUDED) ++excluded;
             else ++pending;
         } else ++pages;
     }
-    char *line=g_strdup_printf("기존 PDF 주석 %d   ·   본문·배치 변경 %d   ·   미확인 시각 후보 %d   ·   채택 %d   ·   제외 %d   ·   페이지 검수 %d",
-                               notes,body,pending,adopted,excluded,pages);
+    char *line=g_strdup_printf("저장에 포함 %d   ·   추천 필기 %d   ·   직접 채택 %d   ·   미확인 후보 %d   ·   제외 %d   |   기존 주석 %d · 본문 변경 %d · 페이지 검수 %d",
+                               included,recommended,adopted,pending,excluded,notes,body,pages);
     gtk_label_set_text(GTK_LABEL(s->counts),line);g_free(line);
 }
 static const char *state(const ReviewRow *row)
 {
+    if(row->decision==RECOMMENDED) return "추천 · 포함";
     if(!strcmp(row->kind,"Body")) return "참고용";
     if(row->decision==EXCLUDED) return "제외";
     if(!strcmp(row->kind,"Visual") && row->decision==CONFIRMED) return "필기로 채택";
@@ -65,7 +71,7 @@ static gboolean draw(GtkWidget *widget,cairo_t *cr,gpointer data)
     p->scale=MIN((width-8)/w,(height-8)/h);
     if(p->scale<=0) return FALSE;
     p->left=(width-w*p->scale)/2;p->top=(height-h*p->scale)/2;
-    cairo_translate(cr,p->left,p->top);cairo_scale(cr,p->scale,p->scale);
+    cairo_save(cr);cairo_translate(cr,p->left,p->top);cairo_scale(cr,p->scale,p->scale);
     cairo_save(cr);
     cairo_scale(cr,w/gdk_pixbuf_get_width(p->image),h/gdk_pixbuf_get_height(p->image));
     gdk_cairo_set_source_pixbuf(cr,p->image,0,0);cairo_paint(cr);cairo_restore(cr);
@@ -87,7 +93,7 @@ static gboolean draw(GtkWidget *widget,cairo_t *cr,gpointer data)
         cairo_set_source_rgba(cr,.07,.36,.87,.13);cairo_fill_preserve(cr);
         cairo_set_source_rgb(cr,.07,.36,.87);cairo_set_line_width(cr,2/p->scale);cairo_stroke(cr);
     }
-    return FALSE;
+    cairo_restore(cr);return FALSE;
 }
 
 void clear_pane(Pane *p)
@@ -149,6 +155,9 @@ static void preview(Screen *s)
     float dx=gtk_spin_button_get_value(spin(s->x))-r->source.x0;
     float dy=gtk_spin_button_get_value(spin(s->y))-r->source.y0;
     s->new.mark=!strcmp(r->kind,"Body")?r->destination:fz_translate_rect(r->source,dx,dy);
+    if(!strcmp(r->kind,"Visual")) s->new.mark=fz_translate_rect(r->destination,
+        gtk_spin_button_get_value(spin(s->x))-r->destination.x0,
+        gtk_spin_button_get_value(spin(s->y))-r->destination.y0);
     gtk_widget_queue_draw(s->old.area);gtk_widget_queue_draw(s->new.area);
     gtk_widget_set_sensitive(s->confirm,strcmp(r->kind,"Page") && strcmp(r->kind,"Body") &&
         strcmp(r->reason,"unsupported-type-or-properties") && fz_contains_rect(s->new.bounds,s->new.mark));
@@ -202,6 +211,8 @@ static GdkPixbuf *appearance(Screen *s,ReviewRow *row)
 
 static const char *reason_label(const char *reason)
 {
+    if(!strcmp(reason,"image-aligned-residual")) return "이미지 대응·배율 보정 후 남은 필기/본문 차이";
+    if(!strcmp(reason,"image-residuals-too-many")) return "이미지 대응 완료; 잔여 차이가 많아 영역 검수 필요";
     if(!strcmp(reason,"local-translation")) return "주변 구절·문맥 및 지역 렌더의 단일 평행이동 일치";
     if(!strcmp(reason,"local-nearby-only")) return "근처 본문만 발견되어 Ink와의 관계를 확인해야 함";
     if(!strcmp(reason,"local-vendor-geometry")) return "앱 전용 획 끝 좌표의 이동 미검증";
@@ -243,6 +254,7 @@ static void select_row(GtkTreeSelection *sel,gpointer data)
     Screen *s=data;GtkTreeIter iter;GtkTreeModel *model=NULL;
     if(!gtk_tree_selection_get_selected(sel,&model,&iter)) {s->selected=-1;return;}
     gtk_tree_model_get(model,&iter,0,&s->selected,-1);
+    if(gtk_stack_get_visible_child(GTK_STACK(s->stack))!=s->detail) return;
     ReviewRow *r=current(s);
     if(!r) return;
     s->updating=TRUE;
@@ -265,7 +277,7 @@ static void select_row(GtkTreeSelection *sel,gpointer data)
     if(!strcmp(r->kind,"Body")) {
         char *evidence=g_strdup_printf("%s · %s",detail,r->memo);g_free(detail);detail=evidence;
     } else if(!strcmp(r->kind,"Visual")) {
-        char *evidence=g_strconcat(detail," · ",r->memo," · 채택하면 B의 표시 영역을 배경 포함 Stamp로 저장합니다.",NULL);
+        char *evidence=g_strconcat(detail," · ",r->memo," · 채택하면 선택 영역을 배경과 함께 새 PDF 본문에 넣습니다.",NULL);
         g_free(detail);detail=evidence;
     }
     message(s,detail);g_free(detail);
@@ -289,7 +301,7 @@ static void decide(GtkButton *button,gpointer data)
             "선택한 항목의 대상 페이지와 위치를 확인하세요.");return;
     }
     GtkTreeIter iter;
-    if(gtk_tree_model_iter_nth_child(GTK_TREE_MODEL(s->list),&iter,NULL,s->selected))
+    if(gtk_tree_selection_get_selected(gtk_tree_view_get_selection(GTK_TREE_VIEW(s->tree)),NULL,&iter))
         gtk_list_store_set(s->list,&iter,3,state(r),-1);
     review_counts(s);
     message(s,r->decision==EXCLUDED?"후보를 제외했습니다. 저장하면 보고서에 기록됩니다.":r->decision==HELD?"보류했습니다. 저장 시 보고서에 남습니다.":"확정했습니다. 결과 저장을 눌러 PDF에 반영하세요.");
@@ -297,6 +309,7 @@ static void decide(GtkButton *button,gpointer data)
 
 static void reset(Screen *s)
 {
+    page_review_bind(&s->pages,NULL,0);
     gtk_combo_box_text_remove_all(GTK_COMBO_BOX_TEXT(s->choices));gtk_widget_set_sensitive(s->choices,FALSE);
     s->selected=-1;gtk_list_store_clear(s->list);
     plan_free(s->plan);s->plan=NULL;review_counts(s);
@@ -316,9 +329,8 @@ static void finished(Screen *s,Job *job)
     if(job->out) {
         s->plan=g_steal_pointer(&job->plan);
         char *msg=job->save_result==1?g_strdup(s->plan->last_error?s->plan->last_error:"저장 실패. 새 출력 이름과 폴더 권한을 확인하세요."):
-            g_strdup_printf("%s · 이전 %d · 검수 %d · 미확인 시각 후보 %d · 보관 %d · %s.review.tsv",
-                s->plan->saved_pdf?"PDF 저장 완료":"보고서만 저장",
-                s->plan->saved_placed,s->plan->saved_review,s->plan->saved_visual,s->plan->saved_archived,job->out);
+            g_strdup_printf("PDF 저장 완료 · %d개 이전 · %d개 보류 · %s",
+                s->plan->saved_placed,s->plan->saved_review+s->plan->saved_visual+s->plan->saved_archived,job->out);
         message(s,msg);g_free(msg);return;
     }
     if(job->error) {message(s,job->error);return;}
@@ -327,18 +339,15 @@ static void finished(Screen *s,Job *job)
         compare_dialog(GTK_WINDOW(s->window),job->comparison);return;
     }
     reset(s);
-    s->plan=g_steal_pointer(&job->plan);review_counts(s);
+    s->plan=g_steal_pointer(&job->plan);s->plan->embed_visuals=TRUE;review_counts(s);
+    gtk_stack_set_visible_child(GTK_STACK(s->stack),s->pages.box);
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(s->pages.filter),FALSE);
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(s->pages.visible),TRUE);
+    page_review_bind(&s->pages,s->plan,0);
+    message(s,"포함된 필기를 바로 저장하거나 확인 필요한 쪽을 살펴보세요.");
     gtk_spin_button_set_range(spin(s->page),1,MAX(1,s->plan->c_pages));
-    for(guint i=0;i<s->plan->rows->len;++i) {
-        ReviewRow *r=&g_array_index(s->plan->rows,ReviewRow,i);
-        GtkTreeIter it;gtk_list_store_append(s->list,&it);
-        gtk_list_store_set(s->list,&it,0,(int)i,1,r->page,2,!strcmp(r->kind,"Body")?"본문·배치":!strcmp(r->kind,"Visual")?"시각 후보":r->kind,3,state(r),4,r->object,-1);
-    }
     gtk_widget_set_sensitive(s->save,TRUE);
-    GtkTreeIter first;
-    if(gtk_tree_model_get_iter_first(GTK_TREE_MODEL(s->list),&first))
-        gtk_tree_selection_select_iter(gtk_tree_view_get_selection(GTK_TREE_VIEW(s->tree)),&first);
-    else {
+    if(!s->plan->rows->len) {
         if(s->plan->b_pages) show_page(&s->old,s->plan->b,1,s);
         if(s->plan->c_pages) show_page(&s->new,s->plan->c,1,s);
         message(s,"검수 대상이 없습니다.");
@@ -363,6 +372,7 @@ static gboolean poll_job(gpointer data)
     j=background_finish(&s->bg);
     gtk_widget_hide(s->progress);gtk_widget_hide(s->cancel);
     gtk_widget_set_sensitive(s->bar,TRUE);
+    gtk_widget_set_sensitive(s->stack,TRUE);gtk_widget_set_sensitive(s->switcher,TRUE);
     gtk_widget_set_sensitive(s->middle,TRUE);gtk_widget_set_sensitive(s->tools,TRUE);
     if(j) {finished(s,j);job_free(j);}
     else message(s,"분석을 취소했습니다.");
@@ -386,6 +396,7 @@ static void start(Screen *s,Job *j)
         message(s,g_strerror(rc));job_free(j);return;
     }
     gtk_widget_set_sensitive(s->bar,FALSE);
+    gtk_widget_set_sensitive(s->stack,FALSE);gtk_widget_set_sensitive(s->switcher,FALSE);
     gtk_widget_set_sensitive(s->middle,!j->out);gtk_widget_set_sensitive(s->tools,FALSE);
     gtk_progress_bar_set_text(GTK_PROGRESS_BAR(s->progress),"작업 시작");
     gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(s->progress),0);
@@ -407,6 +418,19 @@ static void save(GtkButton *button,gpointer data)
 {
     (void)button;Screen *s=data;
     if(s->bg.job || !s->plan) return;
+    gboolean any=FALSE;
+    for(guint i=0;i<s->plan->rows->len;i++)
+        if(review_included(&g_array_index(s->plan->rows,ReviewRow,i))) {any=TRUE;break;}
+    if(!any) {
+        GtkWidget *notice=gtk_message_dialog_new(GTK_WINDOW(s->window),GTK_DIALOG_MODAL,
+            GTK_MESSAGE_QUESTION,GTK_BUTTONS_NONE,"포함된 필기가 0개입니다.");
+        gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(notice),
+            "확인 필요한 후보를 선택하거나 필기 추가 없이 새 자료를 PDF로 저장할 수 있습니다.");
+        gtk_dialog_add_buttons(GTK_DIALOG(notice),"검토로 돌아가기",GTK_RESPONSE_CANCEL,
+                               "필기 없이 PDF 저장",GTK_RESPONSE_ACCEPT,NULL);
+        int answer=gtk_dialog_run(GTK_DIALOG(notice));gtk_widget_destroy(notice);
+        if(answer!=GTK_RESPONSE_ACCEPT) return;
+    }
     GtkWidget *dialog=gtk_file_chooser_dialog_new("새 결과 PDF 저장",GTK_WINDOW(s->window),
         GTK_FILE_CHOOSER_ACTION_SAVE,"취소",GTK_RESPONSE_CANCEL,"저장",GTK_RESPONSE_ACCEPT,NULL);
     gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(dialog),"NoteBridge-result.pdf");
@@ -443,6 +467,50 @@ void make_pane(GtkWidget *box,const char *label,Pane *p)
     gtk_widget_set_size_request(p->area,180,220);
     g_signal_connect(p->area,"draw",G_CALLBACK(draw),p);
 }
+static void page_decision_changed(gpointer data)
+{
+    Screen *s=data;review_counts(s);
+}
+static void mode_changed(GObject *object,GParamSpec *property,gpointer data)
+{
+    (void)object;(void)property;Screen *s=data;
+    if(!s->plan || s->bg.job) return;
+    if(gtk_stack_get_visible_child(GTK_STACK(s->stack))==s->pages.box) {
+        ReviewRow *row=current(s);
+        page_review_bind(&s->pages,s->plan,row?review_target(row):s->pages.key);
+        message(s,"포함된 필기를 바로 저장하거나 확인 필요한 쪽을 살펴보세요.");
+        return;
+    }
+    GtkTreeIter it,selected;
+    GtkTreeSelection *selection=gtk_tree_view_get_selection(GTK_TREE_VIEW(s->tree));
+    gboolean found=FALSE,found_pending=FALSE;
+    int key=s->pages.key;
+    gtk_list_store_clear(s->list);
+    for(guint i=0;i<s->plan->rows->len;i++) {
+        ReviewRow *r=&g_array_index(s->plan->rows,ReviewRow,i);
+        if(review_target(r)!=key) continue;
+        gtk_list_store_append(s->list,&it);
+        gtk_list_store_set(s->list,&it,0,(int)i,1,r->page,2,!strcmp(r->kind,"Body")?"본문·배치":!strcmp(r->kind,"Visual")?"시각 후보":r->kind,3,state(r),4,r->object,-1);
+        if(!found || (!found_pending && review_needs_attention(r))) {
+            selected=it;found=TRUE;found_pending=review_needs_attention(r);
+        }
+    }
+    char heading[160];
+    if(key>0) g_snprintf(heading,sizeof heading,"새 자료 %d쪽 · 개별 조정",key);
+    else if(key<0) g_snprintf(heading,sizeof heading,"구 자료 %d쪽 · 대상 미정", -key);
+    else g_strlcpy(heading,"페이지별 검토에서 조정할 쪽을 선택하세요.",sizeof heading);
+    gtk_label_set_text(GTK_LABEL(s->detail_heading),heading);
+    if(found) {
+        gtk_tree_selection_select_iter(selection,&selected);
+        GtkTreePath *path=gtk_tree_model_get_path(GTK_TREE_MODEL(s->list),&selected);
+        gtk_tree_view_scroll_to_cell(GTK_TREE_VIEW(s->tree),path,NULL,FALSE,0,0);gtk_tree_path_free(path);
+    } else {
+        clear_pane(&s->old);clear_pane(&s->new);
+        gtk_widget_set_sensitive(s->confirm,FALSE);gtk_widget_set_sensitive(s->hold,FALSE);
+        message(s,heading);
+    }
+    select_row(selection,s);
+}
 static void open_study(GtkButton *unused,gpointer data)
 {
     (void)unused;
@@ -467,7 +535,7 @@ int review_gui(const char *b,const char *c)
     g_signal_connect(compare,"clicked",G_CALLBACK(analyze),&s);
     GtkWidget *notes=pack(bar,gtk_button_new_with_label("필기 검색·복습"),FALSE);
     g_signal_connect(notes,"clicked",G_CALLBACK(open_study),&s);
-    s.save=pack(bar,gtk_button_new_with_label("결과 저장"),FALSE);
+    s.save=pack(bar,gtk_button_new_with_label("추천 필기 저장"),FALSE);
     GtkWidget *activity=pack(s.content,gtk_box_new(GTK_ORIENTATION_HORIZONTAL,4),FALSE);
     s.progress=pack(activity,gtk_progress_bar_new(),TRUE);
     gtk_progress_bar_set_show_text(GTK_PROGRESS_BAR(s.progress),TRUE);
@@ -475,7 +543,13 @@ int review_gui(const char *b,const char *c)
     gtk_widget_set_no_show_all(s.progress,TRUE);gtk_widget_set_no_show_all(s.cancel,TRUE);
     g_signal_connect(s.cancel,"clicked",G_CALLBACK(cancel_job),&s);
     s.counts=pack(s.content,gtk_label_new(""),FALSE);
-    GtkWidget *middle=s.middle=pack(s.content,gtk_box_new(GTK_ORIENTATION_HORIZONTAL,4),TRUE);
+    s.switcher=pack(s.content,gtk_stack_switcher_new(),FALSE);
+    s.stack=pack(s.content,gtk_stack_new(),TRUE);gtk_stack_switcher_set_stack(GTK_STACK_SWITCHER(s.switcher),GTK_STACK(s.stack));
+    page_review_init(&s.pages,page_decision_changed,&s);
+    gtk_stack_add_titled(GTK_STACK(s.stack),s.pages.box,"pages","페이지별 검토");
+    s.detail=gtk_box_new(GTK_ORIENTATION_VERTICAL,4);gtk_stack_add_titled(GTK_STACK(s.stack),s.detail,"items","개별 조정");
+    s.detail_heading=pack(s.detail,gtk_label_new(""),FALSE);
+    GtkWidget *middle=s.middle=pack(s.detail,gtk_box_new(GTK_ORIENTATION_HORIZONTAL,4),TRUE);
     s.list=gtk_list_store_new(5,G_TYPE_INT,G_TYPE_INT,G_TYPE_STRING,G_TYPE_STRING,G_TYPE_INT);
     s.tree=gtk_tree_view_new_with_model(GTK_TREE_MODEL(s.list));
     gtk_tree_view_set_search_column(GTK_TREE_VIEW(s.tree),4);
@@ -485,7 +559,7 @@ int review_gui(const char *b,const char *c)
     GtkWidget *scroll=pack(middle,gtk_scrolled_window_new(NULL,NULL),FALSE);
     gtk_widget_set_size_request(scroll,230,200);gtk_container_add(GTK_CONTAINER(scroll),s.tree);
     make_pane(middle,"기존 필기본 B",&s.old);make_pane(middle,"새 자료 C · 후보 미리보기 (클릭으로 좌상단 지정)",&s.new);
-    GtkWidget *tools=s.tools=pack(s.content,gtk_box_new(GTK_ORIENTATION_HORIZONTAL,4),FALSE);
+    GtkWidget *tools=s.tools=pack(s.detail,gtk_box_new(GTK_ORIENTATION_HORIZONTAL,4),FALSE);
     s.choices=pack(tools,gtk_combo_box_text_new(),FALSE);
     gtk_widget_set_sensitive(s.choices,FALSE);
     g_signal_connect(s.choices,"changed",G_CALLBACK(choose_location),&s);
@@ -509,6 +583,7 @@ int review_gui(const char *b,const char *c)
     gtk_widget_add_events(s.new.area,GDK_BUTTON_PRESS_MASK);
     g_signal_connect(s.new.area,"button-press-event",G_CALLBACK(click_target),&s);
     g_signal_connect(s.window,"destroy",G_CALLBACK(window_destroyed),&s);
+    g_signal_connect(s.stack,"notify::visible-child",G_CALLBACK(mode_changed),&s);
     reset(&s);gtk_widget_show_all(s.window);
     if(b && c) {
         char *bp=g_canonicalize_filename(b,NULL),*cp=g_canonicalize_filename(c,NULL);
@@ -522,6 +597,7 @@ int review_gui(const char *b,const char *c)
         study_dialog(GTK_WINDOW(s.window),bp);g_free(bp);
     }
     gtk_main();
+    page_review_drop(&s.pages);
     g_clear_object(&s.old.image);g_clear_object(&s.new.image);g_clear_object(&s.new.overlay);g_object_unref(s.list);plan_free(s.plan);
     return 0;
 }

@@ -440,7 +440,10 @@ static void transfer(fz_context *ctx,pdf_document *source,pdf_document *target,R
                         fz_rect new=fz_is_empty_rect(match->mark[1])?fz_make_rect(0,0,0,0):match->mark[1];
                         review_item(log,"info",i+1,0,match->new_page,"Body",old,&new,reason,match->reason);
                     }
-                    if(!translated) {
+                    if(!translated && match->image_matched) {
+                        work_progress(ctx,"이미지 정렬·필기 후보 분석",i,pages);
+                        visual_candidates_aligned(ctx,src,dest,i+1,match->new_page,match->image_transform,log);
+                    } else if(!translated) {
                         fz_point delta={0,0};
                         if(candidate>=0 && match->new_page==candidate+1) delta=fz_make_point(keys[candidate].anchor.x-key.anchor.x,keys[candidate].anchor.y-key.anchor.y);
                         work_progress(ctx,"시각 후보 분석",i,pages);
@@ -528,8 +531,58 @@ static void write_pdf(fz_context *ctx,pdf_document *doc,int fd)
     fz_catch(ctx) fz_rethrow(ctx);
 }
 
-/* Explicit manual action. The opaque crop includes the source background. */
-static void place_clip(fz_context *ctx,pdf_document *src,pdf_document *dst,const Clip *clip,gboolean adopted,ReviewLog *log)
+/* Keep the original page's graphics state and resources local. Other pages
+   may share both the resource dictionary and the array of content streams. */
+static void prepare_crop_content(fz_context *ctx,pdf_document *doc,pdf_obj *page)
+{
+    pdf_obj *resources=pdf_dict_get_inheritable(ctx,page,PDF_NAME(Resources));
+    pdf_obj *objects=pdf_dict_get(ctx,resources,PDF_NAME(XObject));
+    pdf_obj *contents=pdf_dict_get(ctx,page,PDF_NAME(Contents));
+    pdf_obj *streams=pdf_new_array(ctx,doc,pdf_array_len(ctx,contents)+3);
+    fz_buffer *bracket=NULL;fz_var(bracket);
+    fz_try(ctx) {
+        pdf_dict_put_drop(ctx,page,PDF_NAME(Resources),resources?pdf_copy_dict(ctx,resources):pdf_new_dict(ctx,doc,1));
+        resources=pdf_dict_get(ctx,page,PDF_NAME(Resources));
+        pdf_dict_put_drop(ctx,resources,PDF_NAME(XObject),objects?pdf_copy_dict(ctx,objects):pdf_new_dict(ctx,doc,1));
+        bracket=fz_new_buffer_from_copied_data(ctx,(const unsigned char *)"q\n",2);
+        pdf_array_push_drop(ctx,streams,pdf_add_stream(ctx,doc,bracket,NULL,0));
+        if(pdf_is_array(ctx,contents)) {
+            for(int i=0;i<pdf_array_len(ctx,contents);i++) pdf_array_push(ctx,streams,pdf_array_get(ctx,contents,i));
+        } else if(contents) pdf_array_push(ctx,streams,contents);
+        fz_drop_buffer(ctx,bracket);bracket=NULL;
+        bracket=fz_new_buffer_from_copied_data(ctx,(const unsigned char *)"\nQ\n",3);
+        pdf_array_push_drop(ctx,streams,pdf_add_stream(ctx,doc,bracket,NULL,0));
+        pdf_dict_put(ctx,page,PDF_NAME(Contents),streams);
+    }
+    fz_always(ctx) {fz_drop_buffer(ctx,bracket);pdf_drop_obj(ctx,streams);}
+    fz_catch(ctx) fz_rethrow(ctx);
+}
+static void embed_crop(fz_context *ctx,pdf_document *doc,pdf_page *page,pdf_annot *stamp,gboolean *prepared)
+{
+    pdf_obj *obj=pdf_annot_obj(ctx,stamp);
+    pdf_obj *form=pdf_dict_getp(ctx,obj,"AP/N");
+    fz_rect to=pdf_to_rect(ctx,pdf_dict_get(ctx,obj,PDF_NAME(Rect)));
+    fz_rect box=pdf_to_rect(ctx,pdf_dict_get(ctx,form,PDF_NAME(BBox)));
+    pdf_obj *matrix=pdf_dict_get(ctx,form,PDF_NAME(Matrix));
+    if(matrix) box=fz_transform_rect(box,pdf_to_matrix(ctx,matrix));
+    if(!pdf_is_stream(ctx,form) || fz_is_empty_rect(box)) fz_throw(ctx,FZ_ERROR_GENERIC,"필기 이미지의 표시 영역이 없습니다");
+    if(!*prepared) {prepare_crop_content(ctx,doc,page->obj);*prepared=TRUE;}
+    pdf_obj *objects=pdf_dict_getp(ctx,page->obj,"Resources/XObject");
+    char name[64];int n=pdf_to_num(ctx,form);
+    do {snprintf(name,sizeof name,"NoteBridgeCrop%d",n++);} while(pdf_dict_gets(ctx,objects,name));
+    pdf_dict_puts(ctx,objects,name,form);
+    float sx=(to.x1-to.x0)/(box.x1-box.x0),sy=(to.y1-to.y0)/(box.y1-box.y0);
+    fz_buffer *draw=fz_new_buffer(ctx,96);
+    fz_try(ctx) {
+        fz_append_printf(ctx,draw,"\nq %g 0 0 %g %g %g cm /%s Do Q\n",
+                         sx,sy,to.x0-sx*box.x0,to.y0-sy*box.y0,name);
+        pdf_array_push_drop(ctx,pdf_dict_get(ctx,page->obj,PDF_NAME(Contents)),pdf_add_stream(ctx,doc,draw,NULL,0));
+        pdf_delete_annot(ctx,page,stamp);
+    }
+    fz_always(ctx) fz_drop_buffer(ctx,draw);
+    fz_catch(ctx) fz_rethrow(ctx);
+}
+static void place_clip(fz_context *ctx,pdf_document *src,pdf_document *dst,const Clip *clip,const char *reason,ReviewLog *log,const fz_rect *scaled,fz_pixmap **cached,gboolean *embed)
 {
     pdf_page *b=NULL,*c=NULL;
     fz_pixmap *page=NULL,*crop=NULL;
@@ -541,12 +594,17 @@ static void place_clip(fz_context *ctx,pdf_document *src,pdf_document *dst,const
         c=pdf_load_page(ctx,dst,clip->c_page-1);
         fz_rect rect=fz_make_rect(clip->x0,clip->y0,clip->x1,clip->y1);
         fz_rect dest=fz_make_rect(clip->x,clip->y,clip->x+rect.x1-rect.x0,clip->y+rect.y1-rect.y0);
+        if(scaled) dest=*scaled;
         fz_rect bounds=fz_bound_page(ctx,(fz_page *)b);
         if(fz_is_empty_rect(rect) || !fz_contains_rect(bounds,rect) ||
            !fz_contains_rect(fz_bound_page(ctx,(fz_page *)c),dest) ||
            ceil(bounds.x1-bounds.x0)*ceil(bounds.y1-bounds.y0)>16000000)
             fz_throw(ctx,FZ_ERROR_GENERIC,"잘라낼 영역 또는 목적지 좌표가 범위를 벗어납니다");
-        page=fz_new_pixmap_from_page_contents(ctx,(fz_page *)b,fz_identity,fz_device_rgb(ctx),0);
+        if(cached && *cached) page=fz_keep_pixmap(ctx,*cached);
+        else {
+            page=fz_new_pixmap_from_page_contents(ctx,(fz_page *)b,fz_identity,fz_device_rgb(ctx),0);
+            if(cached) *cached=fz_keep_pixmap(ctx,page);
+        }
         fz_irect box=fz_round_rect(rect);
         /* The PDF image encoder consumes packed rows. A sub-pixmap would
            retain the stride of the full source page. */
@@ -559,10 +617,10 @@ static void place_clip(fz_context *ctx,pdf_document *src,pdf_document *dst,const
         stamp=pdf_create_annot(ctx,c,PDF_ANNOT_STAMP);
         pdf_set_annot_icon_name(ctx,stamp,"NoteBridgeCrop");
         pdf_set_annot_rect(ctx,stamp,dest);
-        pdf_set_annot_contents(ctx,stamp,"NoteBridge manual crop (includes background)");
         pdf_set_annot_stamp_image(ctx,stamp,image);
         pdf_update_annot(ctx,stamp);
-        review_item(log,"placed",clip->b_page,0,clip->c_page,"Crop",rect,&dest,adopted?"user-adopted-visual":"user-selected-body-crop","");
+        if(embed) embed_crop(ctx,dst,c,stamp,embed);
+        review_item(log,"placed",clip->b_page,0,clip->c_page,"Crop",rect,&dest,reason,"");
     }
     fz_always(ctx) {
         pdf_drop_annot(ctx,stamp); fz_drop_image(ctx,image);
@@ -644,23 +702,72 @@ gboolean plan_decide(ReviewPlan *plan,guint index,Decision decision,int page,fz_
     return TRUE;
 }
 
-static void apply_plan(fz_context *ctx,ReviewPlan *plan,pdf_document *src,pdf_document *dst,ReviewLog *log)
+int review_target(const ReviewRow *r)
+{
+    int page=r->chosen_page?r->chosen_page:r->candidate;
+    return page?page:-r->page;
+}
+gboolean review_included(const ReviewRow *r)
+{
+    return r->decision==RECOMMENDED || r->decision==CONFIRMED ||
+        (r->decision==ORIGINAL_DECISION && !strcmp(r->status,"placed"));
+}
+gboolean review_needs_attention(const ReviewRow *r)
+{
+    return !review_included(r) && r->decision==ORIGINAL_DECISION && strcmp(r->kind,"Body");
+}
+gboolean review_can_toggle(const ReviewRow *r)
+{
+    return review_target(r)>0 && (!strcmp(r->kind,"Visual") || !strcmp(r->status,"placed"));
+}
+gboolean review_set_included(ReviewPlan *p,guint i,gboolean include)
+{
+    if(i>=p->rows->len) return FALSE;
+    ReviewRow *r=&g_array_index(p->rows,ReviewRow,i);
+    if(!review_can_toggle(r) || (include && review_included(r))) return FALSE;
+    gboolean visual=!strcmp(r->kind,"Visual");
+    Decision d=include?CONFIRMED:(visual?EXCLUDED:HELD);
+    return plan_decide(p,i,d,review_target(r),r->chosen_origin);
+}
+void review_include_page(ReviewPlan *p,int page)
+{
+    for(guint i=0;i<p->rows->len;i++)
+        if(review_target(&g_array_index(p->rows,ReviewRow,i))==page) review_set_included(p,i,TRUE);
+}
+void review_exclude_page_visuals(ReviewPlan *p,int page)
+{
+    for(guint i=0;i<p->rows->len;i++) {
+        ReviewRow *r=&g_array_index(p->rows,ReviewRow,i);
+        if(review_target(r)==page && !strcmp(r->kind,"Visual"))
+            plan_decide(p,i,EXCLUDED,page,r->chosen_origin);
+    }
+}
+fz_rect review_target_rect(const ReviewRow *r)
+{
+    return fz_translate_rect(r->destination,r->chosen_origin.x-r->destination.x0,
+                             r->chosen_origin.y-r->destination.y0);
+}
+static void apply_plan(fz_context *ctx,ReviewPlan *plan,pdf_document *src,pdf_document *dst,ReviewLog *log,int only_page)
 {
     pdf_page *b=NULL,*c=NULL;
     pdf_graft_map *map=NULL;
     int bp=0,cp=0;
+    int crop_page=0;fz_var(crop_page);
+    fz_pixmap *crop_pixels=NULL;fz_var(crop_pixels);
+    gboolean *prepared=plan->embed_visuals?g_new0(gboolean,plan->c_pages+1):NULL;
     fz_var(b);fz_var(c);fz_var(map);fz_var(bp);fz_var(cp);
     fz_try(ctx) {
         map=pdf_new_graft_map(ctx,dst);
         for(guint i=0;i<plan->rows->len;++i) {
             work_check(ctx);
             ReviewRow *r=&g_array_index(plan->rows,ReviewRow,i);
+            if(only_page && (review_target(r)!=only_page || !review_included(r))) continue;
             const char *status=r->status,*reason=r->reason;
             int page=r->candidate;
             fz_rect dest=r->destination;
             if(r->decision==EXCLUDED) {status="excluded";reason="user-excluded-visual";}
             else if(r->decision==HELD) { status="review"; reason="user-held"; }
-            else if(r->decision==CONFIRMED || !strcmp(status,"placed")) {
+            else if(review_included(r)) {
                 page=r->decision==CONFIRMED?r->chosen_page:r->candidate;
                 fz_point origin=r->decision==CONFIRMED?r->chosen_origin:
                     fz_make_point(r->destination.x0,r->destination.y0);
@@ -668,8 +775,12 @@ static void apply_plan(fz_context *ctx,ReviewPlan *plan,pdf_document *src,pdf_do
                 float dy=origin.y-r->source.y0;
                 dest=fz_translate_rect(r->source,dx,dy);
                 if(!strcmp(r->kind,"Visual")) {
+                    dest=fz_translate_rect(r->destination,origin.x-r->destination.x0,origin.y-r->destination.y0);
                     Clip clip={r->page,page,r->source.x0,r->source.y0,r->source.x1,r->source.y1,dest.x0,dest.y0};
-                    place_clip(ctx,src,dst,&clip,TRUE,log);
+                    if(crop_page!=r->page) {
+                        fz_drop_pixmap(ctx,crop_pixels);crop_pixels=NULL;crop_page=r->page;
+                    }
+                    place_clip(ctx,src,dst,&clip,r->decision==RECOMMENDED?"recommended-visual":"user-adopted-visual",log,&dest,&crop_pixels,prepared?&prepared[page]:NULL);
                     continue;
                 }
                 if(bp!=r->page) {
@@ -694,7 +805,16 @@ static void apply_plan(fz_context *ctx,ReviewPlan *plan,pdf_document *src,pdf_do
             local_evidence(log,r->page,r->object,r->choices,r->reference);
         }
     }
-    fz_always(ctx) {pdf_drop_graft_map(ctx,map);fz_drop_page(ctx,(fz_page *)b);fz_drop_page(ctx,(fz_page *)c);}
+    fz_always(ctx) {g_free(prepared);fz_drop_pixmap(ctx,crop_pixels);pdf_drop_graft_map(ctx,map);fz_drop_page(ctx,(fz_page *)b);fz_drop_page(ctx,(fz_page *)c);}
+    fz_catch(ctx) fz_rethrow(ctx);
+}
+
+void review_preview_page(fz_context *ctx,ReviewPlan *plan,pdf_document *temporary_target,int page)
+{
+    pdf_document *source=open_pdf(ctx,plan->b);
+    ReviewLog log={0};
+    fz_try(ctx) apply_plan(ctx,plan,source,temporary_target,&log,page);
+    fz_always(ctx) pdf_drop_document(ctx,source);
     fz_catch(ctx) fz_rethrow(ctx);
 }
 
@@ -740,11 +860,11 @@ static int save_result(const char *annotated,const char *target,const char *out,
             report_source(ctx,stream,"C",target);
             fputs("status\tb_page\tb_object\tc_page\tkind\tb_rect\tc_rect\treason\tmemo\n",stream);
             if(plan && !inputs_match(plan)) fz_throw(ctx,FZ_ERROR_GENERIC,"입력이 변경되었습니다. 다시 분석하세요.");
-            if(plan) apply_plan(ctx,plan,src,dst,&log);
-            else if(clip) place_clip(ctx,src,dst,clip,FALSE,&log);
+            if(plan) apply_plan(ctx,plan,src,dst,&log,0);
+            else if(clip) place_clip(ctx,src,dst,clip,"user-selected-body-crop",&log,NULL,NULL,NULL);
             else transfer(ctx,src,dst,&log);
             int pending=log.review || log.visual || log.archived;
-            int save=log.placed || !pending;
+            int save=plan || log.placed || !pending;
             if(save) {
                 write_pdf(ctx,dst,fd);
                 check=open_pdf(ctx,tmp);

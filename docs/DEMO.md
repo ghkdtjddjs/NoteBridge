@@ -38,12 +38,12 @@ B의 Highlight·Text·Ink를 새 자료로 이전하고, 새 PDF로 저장해 �
 ./build/notebridge gui docs/f2/local/B.pdf docs/f2/local/C-repeated.pdf
 ```
 
-1. 자동 이전되지 않은 Ink 항목을 선택합니다.
+1. **개별 조정**을 열고 자동 이전되지 않은 Ink 항목을 선택합니다.
 2. 첫째·둘째 후보를 비교하고 둘째 위치를 선택합니다.
-3. **위치 확정 → 결과 저장**으로 새 PDF를 만듭니다.
+3. **위치 확정 → 추천 필기 저장**으로 새 PDF를 만듭니다.
 4. PDF에서 선택한 둘째 위치의 Ink를 확인합니다.
 
-본문과 합쳐진 획 후보는 다음 자료로 확인할 수 있습니다. 후보 채택 결과는 원래 배경을 포함한 Stamp입니다.
+본문과 합쳐진 획 후보는 다음 자료로 확인할 수 있습니다. GUI는 채택한 영역을 원래 배경과 함께 새 PDF의 페이지 본문에 넣습니다.
 
 ```sh
 ./build/notebridge gui docs/f2/visual/B-mixed.pdf docs/f2/local/C-moved.pdf
