@@ -4,8 +4,10 @@
 
 NoteBridge는 기존 필기본과 새 자료를 비교하고, 대응 위치가 확실한 필기는 이전하며, 위치가 애매한 필기는 사용자가 검수할 수 있도록 돕습니다. 필기 검색과 출처를 포함한 복습 자료 추출도 제공합니다.
 
-ELEC462 시스템 프로그래밍 3조 팀 프로젝트이며, Ubuntu 24.04에서 C로 구현했습니다. GitHub 저장소 주소는 기존 `ghkdtjddjs/ShellShare`를 유지합니다.
+**ELEC462 시스템 프로그래밍 · 3조**
 
+- 팀원 김승인 · 황성언 (공동 개발)
+- 개발 환경 Ubuntu 24.04 · C11 · GNU Make
 
 ## 주요 기능
 
@@ -16,6 +18,38 @@ ELEC462 시스템 프로그래밍 3조 팀 프로젝트이며, Ubuntu 24.04에�
 | F3. 필기 검색·복습 | 필기와 관련된 본문·메모·사용자 제목·태그 검색, 선택한 필기를 Markdown과 PNG로 내보내기 | 주변 본문 연결, 영역 이미지 추출, 출처·페이지 기록 |
 
 분석은 pthread 작업자로 수행합니다. 진행 상태 표시와 협력적 취소를 지원하며, 취소 후 다시 분석할 수 있습니다. GTK 화면 갱신은 메인 스레드에서 수행합니다.
+
+## 빌드 및 실행
+
+Ubuntu 24.04 터미널에서 다음 명령을 순서대로 실행합니다. GUI는 Ubuntu 데스크톱 또는 WSLg에서 열 수 있습니다.
+
+```bash
+sudo apt update
+sudo apt install git build-essential pkg-config \
+  libmupdf-dev libgtk-3-dev libcairo2-dev libleptonica-dev \
+  libmujs-dev libgumbo-dev libopenjp2-7-dev libjbig2dec0-dev \
+  libharfbuzz-dev libjpeg-dev libpng-dev libfreetype-dev \
+  libbrotli-dev libbz2-dev zlib1g-dev
+
+git clone https://github.com/ghkdtjddjs/NoteBridge.git
+cd NoteBridge
+make
+./build/notebridge gui
+```
+
+저장소 최상위의 [Makefile](Makefile)이 `build/notebridge`를 생성합니다. 터미널에서 `make test`를 실행하면 공개 샘플로 회귀 테스트를 수행합니다.
+
+## 공개 샘플 데모
+
+아래 명령은 빌드 후 저장소 최상위에서 실행합니다.
+
+| 기능 | 실행 명령 | 확인할 결과 |
+|---|---|---|
+| 자료 비교 (CLI) | `./build/notebridge compare docs/f1/synthetic/old.pdf docs/f1/synthetic/new.pdf` | 터미널에 구 2쪽과 신 4쪽이 대응하고, 문장이 `zero degrees`에서 `two degrees`로 바뀐 결과가 표시됩니다. |
+| 필기 이전 (GUI) | `./build/notebridge gui docs/p1/samples/B-standard.pdf docs/p1/samples/C.pdf` | 분석 후 **추천 필기 저장**으로 새 PDF를 저장합니다. 결과 2쪽에서 옮긴 형광펜·메모·펜 획과 기존 메모를 확인할 수 있습니다. |
+| 필기 검색 (GUI) | `./build/notebridge gui docs/p1/samples/B-standard.pdf` | **필기 검색·복습**에서 `review this`를 검색합니다. 결과를 선택해 내보내면 `review.md`와 원문 영역 PNG가 생성됩니다. |
+
+[단계별 시연 안내](docs/DEMO.md) · [자료 비교 예시 결과](docs/f1/synthetic/comparison.tsv) · [필기 이전 예시 PDF](docs/p1/samples/result.pdf)
 
 ## 입력과 결과
 
@@ -33,16 +67,7 @@ F2는 자동 이전 결과와 검수 대상을 구분합니다. 분석 후 검�
 
 검증 환경은 WSL2의 Ubuntu 24.04.4 LTS, GCC 13.3.0, GNU Make 4.3입니다. GUI 실행에는 그래픽 세션이 필요하며, WSL에서는 WSLg를 사용합니다.
 
-주요 라이브러리는 MuPDF, GTK 3, GLib/GIO, Cairo, pthread입니다. 현재 개발 환경에서 설치한 주요 패키지는 다음과 같습니다. 실제 빌드 의존성과 링크 옵션은 Makefile을 기준으로 확인합니다.
-
-```bash
-sudo apt update
-sudo apt install build-essential pkg-config \
-  libmupdf-dev libgtk-3-dev libcairo2-dev libleptonica-dev \
-  libmujs-dev libgumbo-dev libopenjp2-7-dev libjbig2dec0-dev \
-  libharfbuzz-dev libjpeg-dev libpng-dev libfreetype-dev \
-  libbrotli-dev libbz2-dev zlib1g-dev
-```
+주요 라이브러리는 MuPDF, GTK 3, GLib/GIO, Cairo, Leptonica 및 pthread입니다.
 
 한글 UI가 네모로 보이는 환경에서는 CJK 글꼴을 설치한 뒤 프로그램을 다시 실행합니다.
 
@@ -51,16 +76,7 @@ sudo apt install fonts-noto-cjk fontconfig
 fc-cache -f
 ```
 
-## 빌드와 실행
-
-프로그램과 테스트는 C로 작성했습니다. 프로젝트 최상위에서 `make`로 빌드하고 `make test`로 C 테스트를 실행합니다.
-
-```bash
-git clone https://github.com/ghkdtjddjs/ShellShare.git
-cd ShellShare
-make
-./build/notebridge gui
-```
+## 내 PDF로 실행
 
 GUI에서 기존 필기본 B와 새 자료 C를 선택합니다.
 
@@ -76,15 +92,6 @@ GUI에서 기존 필기본 B와 새 자료 C를 선택합니다.
 ```
 
 **필기 검색·복습**에서 검색한 항목을 **모으기**로 선택한 뒤 **선택 항목 내보내기**를 실행합니다. 새 출력 폴더에 `review.md`와 원문 영역 PNG가 생성됩니다. 폴더를 옮길 때는 Markdown과 이미지 파일을 함께 옮기세요.
-
-### 합성 자료로 바로 실행
-
-```bash
-./build/notebridge gui docs/p1/samples/B-standard.pdf docs/p1/samples/C.pdf
-./build/notebridge notes docs/p1/samples/B-standard.pdf --query "review this"
-```
-
-위 예제는 직접 만든 합성 PDF를 사용합니다. 개인 PDF 없이 따라 할 수 있는 전체 시연 순서는 [시연 문서](docs/DEMO.md)에 있습니다.
 
 ### CLI 예시
 
